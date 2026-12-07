@@ -12,3 +12,4 @@
 - csv-summary.md — CSV 汇总任务（WB-001、WB-002 验证通过）
 - direct-dispatch-codebuddy.md — Muse 直发 CodeBuddy CLI，不经用户转述（WB-002 验证通过）
 - two-layer-review.md — 两层审查：Muse 初审 + Codex 终审（WB-001、WB-002 验证通过）
+- parallel-inventory-incremental-review.md — 并行盘点 + 增量复核（WB-004 验证通过；增量复核已验证，并行分工未验证效果）
