@@ -60,10 +60,30 @@ def _weighted_palaces(chart, facts, palace_name):
     rel = facts["sanfang_sizheng"].get(palace_name)
     if not by_name[palace_name].get("present") or rel is None:
         return None
+    # 部分宫位缺失安全降级: 三合/对宫缺失只跳过该宫, 不崩溃不补造
     out = [(by_name[palace_name], 1.0, "本宫")]
-    out += [(by_name[n], 0.6, "三合") for n in rel["trines"]]
-    out.append((by_name[rel["opposite"]], 0.5, "对宫"))
+    missing = []
+    for n in rel["trines"]:
+        if n and by_name.get(n, {}).get("present"):
+            out.append((by_name[n], 0.6, "三合"))
+        else:
+            missing.append(n or "三合宫")
+    opp = rel["opposite"]
+    if opp and by_name.get(opp, {}).get("present"):
+        out.append((by_name[opp], 0.5, "对宫"))
+    else:
+        missing.append(opp or "对宫")
+    if missing:
+        out.append(({"name": "缺失:" + "、".join(missing), "major_stars": [],
+                     "minor_stars": [], "_missing": missing}, 0.0, "缺失"))
     return out
+
+
+def _missing_note(wp):
+    for p, w, _ in wp:
+        if p.get("_missing"):
+            return "三方四正部分宫位缺失（" + "、".join(p["_missing"]) + "），相关结论降级"
+    return None
 
 
 def route_sanhe(chart, facts, topic, palace_name, period):
@@ -73,6 +93,7 @@ def route_sanhe(chart, facts, topic, palace_name, period):
                          degraded="主题宫缺失或地支缺失", undetermined=True)
     support = counter = 0.0
     ev, cev = [], []
+    degraded = _missing_note(wp)
     for palace, w, rel in wp:
         for star in palace.get("major_stars", []):
             b = BRIGHTNESS.get(star.get("brightness"))
@@ -96,7 +117,7 @@ def route_sanhe(chart, facts, topic, palace_name, period):
                 support += v; ev.append(item)
             else:
                 counter += -v; cev.append(item)
-    return _judgment("sanhe", topic, palace_name, support, counter, ev, cev, period)
+    return _judgment("sanhe", topic, palace_name, support, counter, ev, cev, period, degraded)
 
 
 def route_feixing(chart, facts, topic, palace_name, period):
@@ -104,13 +125,13 @@ def route_feixing(chart, facts, topic, palace_name, period):
     if wp is None:
         return _judgment("feixing", topic, palace_name, 0, 0, [], [], period,
                          degraded="主题宫缺失或地支缺失", undetermined=True)
-    weights = {p["name"]: w for p, w, _ in wp}
+    weights = {p["name"]: w for p, w, _ in wp if w > 0}
     support = counter = 0.0
     ev, cev = [], []
-    degraded = None
+    degraded = _missing_note(wp)
     landings = facts["birth_transform_landings"]
     if any(v is None for v in landings.values()):
-        degraded = "生年四化部分缺失，飞星强度封顶1"
+        degraded = (degraded + "；" if degraded else "") + "生年四化部分缺失，飞星强度封顶1"
     for key, landing in landings.items():
         if not landing or landing["palace"] not in weights:
             continue
@@ -141,6 +162,8 @@ def _stars_in(chart, palace_names):
     by_name = {p["name"]: p for p in chart["palaces"]}
     out = {}
     for n in palace_names:
+        if n not in by_name:
+            continue
         for kind in ("major_stars", "minor_stars"):
             for s in by_name[n].get(kind, []):
                 out.setdefault(s["name"], (n, s.get("brightness")))
@@ -152,7 +175,7 @@ def route_geju(chart, facts, topic, palace_name, period):
     if wp is None:
         return _judgment("geju", topic, palace_name, 0, 0, [], [], period,
                          degraded="主题宫缺失或地支缺失", undetermined=True)
-    names = [p["name"] for p, _, _ in wp]
+    names = [p["name"] for p, w, _ in wp if w > 0]
     stars = _stars_in(chart, names)
     by_name = {p["name"]: p for p in chart["palaces"]}
     own = {s["name"] for s in by_name[palace_name].get("major_stars", [])}
@@ -210,8 +233,10 @@ def route_geju(chart, facts, topic, palace_name, period):
                 add(-1.5, "刑忌夹印")
     if not ev and not cev:
         return _judgment("geju", topic, palace_name, 0, 0, [], [], period,
-                         degraded="无预定义格局命中，不凑数", undetermined=True)
-    return _judgment("geju", topic, palace_name, support, counter, ev, cev, period)
+                         degraded=_missing_note(wp) or "无预定义格局命中，不凑数",
+                         undetermined=True)
+    return _judgment("geju", topic, palace_name, support, counter, ev, cev, period,
+                     _missing_note(wp))
 
 
 ROUTES = {"sanhe": route_sanhe, "feixing": route_feixing, "geju": route_geju}

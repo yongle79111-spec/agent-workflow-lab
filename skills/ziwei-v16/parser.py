@@ -22,11 +22,18 @@ TRANSFORMS = "禄权科忌"
 TRANSFORM_KEYS = {"禄": "lu", "权": "quan", "科": "ke", "忌": "ji"}
 
 _NAME_ALT = "|".join(sorted(PALACE_ORDER + list(PALACE_ALIASES), key=len, reverse=True))
-# 宫块头: 【命宫】丙寅 / [命宫] 丙寅 / 命宫[丙寅] / 命宫：丙寅 / 命宫 丙寅 / 【命宫·丙寅】
+# 原生树形宫名带空格: 命 宫 / 兄 弟 宫 -> 字符间允许空白
+_NAME_SPACED = "|".join(r"\s*".join(name) for name in
+                        sorted(PALACE_ORDER + list(PALACE_ALIASES), key=len, reverse=True))
+# 宫块头: 【命宫】丙寅 / 命 宫 [丙寅] [虚岁3-12] / 官 禄 宫 [庚午]（身宫）
 _HEADER_RE = re.compile(
-    r"^\s*[\[【]?\s*(" + _NAME_ALT + r")\s*[\]】]?\s*[·:：]?\s*"
+    r"^\s*[\[【]?\s*(" + _NAME_SPACED + r")\s*[\]】]?\s*[·:：]?\s*"
     r"[\[【(（]?\s*([" + STEMS + r"]?)([" + BRANCHES + r"]?)\s*[\]】)）]?\s*"
-    r"(（身宫）|\(身宫\))?\s*$")
+    r"(.*)$")
+_TREE_PREFIX = re.compile(r"^[\s├└│─━┃┏┗┠┨┬┴┼|]+")
+_DECADE_RE = re.compile(r"(\d{1,3})\s*[-~～至]\s*(\d{1,3})")
+_META_KEYS = {"基本信息", "阳历", "农历", "出生时间", "出生地", "命主", "身主",
+              "子年斗君", "十二宫", "命盘信息", "四柱", "生肖", "星座"}
 _STAR_TOKEN_SPLIT = re.compile(r"[、，,；;·\s]+")
 
 
@@ -41,6 +48,19 @@ def parse_star_token(token):
     自化标注与生年四化分离: 武曲(旺)[自化禄] / 武曲自化禄 / [离心自化忌]
     只进返回的 self_transform, 绝不写 transform(生年四化)。"""
     token = token.strip().strip("、，,；;·")
+    # 方括号星曜标记: [紫微(庙)] / [廉贞(庙)[化禄]] 外层括号包裹整星
+    while len(token) >= 2 and token[0] in "[【" and token[-1] in "]】":
+        depth, wraps = 0, True
+        for i, ch in enumerate(token):
+            if ch in "[【(（":
+                depth += 1
+            elif ch in "]】)）":
+                depth -= 1
+                if depth == 0 and i < len(token) - 1:
+                    wraps = False; break
+        if not wraps or depth != 0:
+            break
+        token = token[1:-1].strip()
     if not token:
         return None
     brightness = None
@@ -100,9 +120,29 @@ def _add_stars(palace, stars, bucket=None):
         palace[b].append(star)
 
 
+def _split_star_tokens(text):
+    """括号深度感知切分: [廉贞(庙)[化禄]] [天相(得)] 不被空格/括号拆散。"""
+    tokens, buf, depth = [], [], 0
+    for ch in text.strip():
+        if ch in "[【(（":
+            depth += 1
+        elif ch in "]】)）":
+            depth = max(0, depth - 1)
+        if depth == 0 and ch in "、，,；;· \t":
+            if buf:
+                tokens.append("".join(buf)); buf = []
+            continue
+        buf.append(ch)
+    if buf:
+        tokens.append("".join(buf))
+    return tokens
+
+
 def parse_star_list(text):
+    if text.strip() in ("无", "空宫", "无主星", "-"):
+        return []
     stars = []
-    for tok in _STAR_TOKEN_SPLIT.split(text.strip()):
+    for tok in _split_star_tokens(text):
         star = parse_star_token(tok)
         if star:
             stars.append(star)
@@ -157,7 +197,7 @@ def parse(text):
 
     lines = [ln.rstrip() for ln in text.splitlines()]
     for idx, raw in enumerate(lines):
-        line = raw.strip().strip("-*#> ").strip()
+        line = _TREE_PREFIX.sub("", raw.strip()).strip("-*#> ").strip()
         if not line or re.fullmatch(r"[-=_—~·\s]+", line):
             continue
         if "文墨天机" in line or "紫微斗数命盘" in line:
@@ -166,34 +206,45 @@ def parse(text):
         # --- 宫块头判定 ---
         m = _HEADER_RE.match(line)
         if m:
-            raw_name, stem, branch, body_mark = m.groups()
-            name = PALACE_ALIASES.get(raw_name, raw_name)
-            # 裸信息行「命宫：寅」: 无宫干、无括号, 且下一行不是星曜/大限行 -> 信息行
-            bracketed = line[0] in "[【"
-            nxt = next((l.strip() for l in lines[idx + 1:] if l.strip()), "")
-            looks_like_block = bracketed or bool(stem) or bool(body_mark) or \
-                bool(re.match(r"(主星|辅星|副星|杂曜|星曜|大限|流年|自化)", nxt))
-            if looks_like_block:
-                if raw_name != name:
-                    prov.append(f"宫名别名归一: {raw_name}->{name}")
-                current = by_name[name]
-                current["present"] = True
-                if stem:
-                    current["stem"] = stem
-                if branch:
-                    current["branch"] = branch
-                if body_mark:
-                    shen_palace_name = name
-                continue
-            # 否则落入信息行解析
-            current = None
+            raw_name = re.sub(r"\s+", "", m.group(1))
+            stem, branch, rest = m.group(2), m.group(3), m.group(4) or ""
+            body_mark = "身宫" in rest
+            decade_m = _DECADE_RE.search(rest) if ("虚岁" in rest or "大限" in rest) else None
+            if rest.strip() and not body_mark and not decade_m:
+                m = None  # 宫名后跟无法识别内容, 不是宫块头, 落入普通行
+            else:
+                name = PALACE_ALIASES.get(raw_name, raw_name)
+                # 裸信息行「命宫：寅」: 无宫干、无括号, 且下一行不是星曜/大限行 -> 信息行
+                bracketed = line[0] in "[【"
+                nxt = next((l.strip() for l in lines[idx + 1:] if l.strip()), "")
+                looks_like_block = bracketed or bool(stem) or bool(body_mark) or bool(decade_m) or \
+                    bool(re.match(r"(主星|辅星|副星|杂曜|星曜|大限|流年|自化)", nxt))
+                if looks_like_block:
+                    if raw_name != name:
+                        prov.append(f"宫名别名归一: {raw_name}->{name}")
+                    current = by_name[name]
+                    current["present"] = True
+                    if stem:
+                        current["stem"] = stem
+                    if branch:
+                        current["branch"] = branch
+                    if body_mark:
+                        shen_palace_name = name
+                    if decade_m:
+                        current["decade_range"] = [int(decade_m.group(1)),
+                                                   int(decade_m.group(2))]
+                    continue
+                # 否则落入信息行解析
+                current = None
         # --- 信息行 / 宫内行 ---
         body_at = re.match(r"^身宫在\s*(" + _NAME_ALT + r")", line)
         if body_at:
             shen_palace_name = PALACE_ALIASES.get(body_at.group(1), body_at.group(1))
             continue
         kv = re.match(r"^([^:：]{1,8})[:：]\s*(.*)$", line)
-        key, value = (kv.group(1).strip(), kv.group(2).strip()) if kv else (None, line)
+        key, value = (re.sub(r"\s+", "", kv.group(1)), kv.group(2).strip()) if kv else (None, line)
+        if key in _META_KEYS or line in _META_KEYS:
+            continue
 
         if key in ("性别",):
             g = re.search(r"[男女]", value)
@@ -236,8 +287,8 @@ def parse(text):
             if "自化" in key:
                 current["self_transform"].extend(_parse_self_transform(key + "：" + value))
                 continue
-            if key in ("大限",):
-                r = re.search(r"(\d{1,3})\s*[-~～至]\s*(\d{1,3})", value)
+            if key in ("大限", "大限虚岁", "虚岁", "大限范围"):
+                r = _DECADE_RE.search(value)
                 if r:
                     current["decade_range"] = [int(r.group(1)), int(r.group(2))]
                 continue
@@ -256,7 +307,7 @@ def parse(text):
                     current["branch"] = b.group(0)
                 continue
         # 宫内无键行: 形如「紫微(庙)、天府(得)」按星曜行容错
-        if current is not None and "、" in line and parse_star_list(line):
+        if current is not None and ("、" in line or "[" in line) and parse_star_list(line):
             _add_stars(current, parse_star_list(line))
             continue
         unparsed.append(raw.strip())
