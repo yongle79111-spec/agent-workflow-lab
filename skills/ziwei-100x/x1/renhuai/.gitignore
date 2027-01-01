@@ -1,0 +1,5 @@
+raw/
+*.duckdb
+*.parquet
+release.json
+solar-*.zst

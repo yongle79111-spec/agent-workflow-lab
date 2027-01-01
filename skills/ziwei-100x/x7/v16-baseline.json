@@ -1,0 +1,544 @@
+{
+  "schema_version": "v16-1",
+  "chart_completeness": {
+    "missing": [],
+    "degraded_conclusions": [],
+    "field_states": {
+      "gender": "recognized",
+      "five_element_bureau": "recognized",
+      "ming_gong": "recognized",
+      "shen_gong": "recognized",
+      "birth_transforms.lu": "recognized",
+      "birth_transforms.quan": "recognized",
+      "birth_transforms.ke": "recognized",
+      "birth_transforms.ji": "recognized",
+      "palaces.命宫": "recognized",
+      "palaces.兄弟宫": "recognized",
+      "palaces.夫妻宫": "recognized",
+      "palaces.子女宫": "recognized",
+      "palaces.财帛宫": "recognized",
+      "palaces.疾厄宫": "recognized",
+      "palaces.迁移宫": "recognized",
+      "palaces.交友宫": "recognized",
+      "palaces.官禄宫": "recognized",
+      "palaces.田宅宫": "recognized",
+      "palaces.福德宫": "recognized",
+      "palaces.父母宫": "recognized"
+    },
+    "conflicts": [],
+    "parse_failed": [],
+    "unsupported": []
+  },
+  "degraded": [],
+  "topics": {
+    "性格": {
+      "topic": "性格",
+      "palace": "命宫",
+      "direction": "支持",
+      "strength": 1,
+      "score": 1.73,
+      "evidence": [
+        "[sanhe] 本宫命宫紫微(庙) +1.00",
+        "[sanhe] 本宫命宫天府(得) +0.30",
+        "[sanhe] 本宫命宫左辅 +0.50",
+        "[sanhe] 本宫命宫文昌 +0.50",
+        "[sanhe] 三合财帛宫廉贞(庙) +0.60",
+        "[sanhe] 三合财帛宫天相(得) +0.18",
+        "[sanhe] 三合财帛宫天马 +0.18",
+        "[sanhe] 对宫迁移宫七杀(旺) +0.35",
+        "[feixing] 生年廉贞化禄入财帛宫 +1.20",
+        "[feixing] 命宫紫微向心自化权 +0.28",
+        "[feixing] 命宫左辅向心自化科 +0.21",
+        "[geju] 紫府同宫于命宫 +2.00",
+        "[geju] 府相朝垣（三方会照） +1.50"
+      ],
+      "counter_evidence": [
+        "[sanhe] 三合官禄宫太阳(陷) -0.42",
+        "[sanhe] 三合官禄宫火星 -0.36",
+        "[sanhe] 对宫迁移宫陀罗 -0.30",
+        "[feixing] 生年太阳化忌入官禄宫 -1.50",
+        "[feixing] 命宫文昌离心自化科 -0.30"
+      ],
+      "conditional": false,
+      "uncertainty": null,
+      "period": "本命"
+    },
+    "事业": {
+      "topic": "事业",
+      "palace": "官禄宫",
+      "direction": "混合",
+      "strength": 0,
+      "score": -0.01,
+      "evidence": [
+        "[sanhe] 三合财帛宫廉贞(庙) +0.60",
+        "[sanhe] 三合财帛宫天相(得) +0.18",
+        "[sanhe] 三合财帛宫天马 +0.18",
+        "[sanhe] 三合命宫紫微(庙) +0.60",
+        "[sanhe] 三合命宫天府(得) +0.18",
+        "[sanhe] 三合命宫左辅 +0.30",
+        "[sanhe] 三合命宫文昌 +0.30",
+        "[sanhe] 对宫夫妻宫贪狼(平) +0.00",
+        "[sanhe] 对宫夫妻宫天魁 +0.25",
+        "[feixing] 生年廉贞化禄入财帛宫 +1.20",
+        "[geju] 府相朝垣（三方会照） +1.50"
+      ],
+      "counter_evidence": [
+        "[sanhe] 本宫官禄宫太阳(陷) -0.70",
+        "[sanhe] 本宫官禄宫火星 -0.60",
+        "[feixing] 生年太阳化忌入官禄宫 -2.50",
+        "[feixing] 官禄宫太阳离心自化禄 -0.80"
+      ],
+      "conditional": false,
+      "uncertainty": null,
+      "period": "大限43-52岁"
+    },
+    "财富": {
+      "topic": "财富",
+      "palace": "财帛宫",
+      "direction": "支持",
+      "strength": 1,
+      "score": 1.15,
+      "evidence": [
+        "[sanhe] 本宫财帛宫廉贞(庙) +1.00",
+        "[sanhe] 本宫财帛宫天相(得) +0.30",
+        "[sanhe] 本宫财帛宫天马 +0.30",
+        "[sanhe] 三合命宫紫微(庙) +0.60",
+        "[sanhe] 三合命宫天府(得) +0.18",
+        "[sanhe] 三合命宫左辅 +0.30",
+        "[sanhe] 三合命宫文昌 +0.30",
+        "[sanhe] 对宫福德宫天机(得) +0.15",
+        "[sanhe] 对宫福德宫文曲 +0.25",
+        "[feixing] 生年廉贞化禄入财帛宫 +2.00",
+        "[geju] 府相朝垣（三方会照） +1.50"
+      ],
+      "counter_evidence": [
+        "[sanhe] 三合官禄宫太阳(陷) -0.42",
+        "[sanhe] 三合官禄宫火星 -0.36",
+        "[feixing] 生年太阳化忌入官禄宫 -1.50",
+        "[feixing] 财帛宫廉贞离心自化禄 -0.80"
+      ],
+      "conditional": false,
+      "uncertainty": null,
+      "period": "本命"
+    },
+    "关系": {
+      "topic": "关系",
+      "palace": "夫妻宫",
+      "direction": "混合",
+      "strength": 0,
+      "score": -0.5,
+      "evidence": [
+        "[sanhe] 本宫夫妻宫贪狼(平) +0.00",
+        "[sanhe] 本宫夫妻宫天魁 +0.50",
+        "[sanhe] 三合福德宫天机(得) +0.18",
+        "[sanhe] 三合福德宫文曲 +0.30",
+        "[sanhe] 三合迁移宫七杀(旺) +0.42"
+      ],
+      "counter_evidence": [
+        "[sanhe] 三合迁移宫陀罗 -0.36",
+        "[sanhe] 对宫官禄宫太阳(陷) -0.35",
+        "[sanhe] 对宫官禄宫火星 -0.30",
+        "[feixing] 生年太阳化忌入官禄宫 -1.25"
+      ],
+      "conditional": false,
+      "uncertainty": null,
+      "period": "本命"
+    },
+    "迁移": {
+      "topic": "迁移",
+      "palace": "迁移宫",
+      "direction": "支持",
+      "strength": 0,
+      "score": 0.92,
+      "evidence": [
+        "[sanhe] 本宫迁移宫七杀(旺) +0.70",
+        "[sanhe] 三合夫妻宫贪狼(平) +0.00",
+        "[sanhe] 三合夫妻宫天魁 +0.30",
+        "[sanhe] 三合福德宫天机(得) +0.18",
+        "[sanhe] 三合福德宫文曲 +0.30",
+        "[sanhe] 对宫命宫紫微(庙) +0.50",
+        "[sanhe] 对宫命宫天府(得) +0.15",
+        "[sanhe] 对宫命宫左辅 +0.25",
+        "[sanhe] 对宫命宫文昌 +0.25"
+      ],
+      "counter_evidence": [
+        "[sanhe] 本宫迁移宫陀罗 -0.60"
+      ],
+      "conditional": false,
+      "uncertainty": null,
+      "period": "本命"
+    },
+    "福德": {
+      "topic": "福德",
+      "palace": "福德宫",
+      "direction": "支持",
+      "strength": 1,
+      "score": 1.71,
+      "evidence": [
+        "[sanhe] 本宫福德宫天机(得) +0.30",
+        "[sanhe] 本宫福德宫文曲 +0.50",
+        "[sanhe] 三合迁移宫七杀(旺) +0.42",
+        "[sanhe] 三合夫妻宫贪狼(平) +0.00",
+        "[sanhe] 三合夫妻宫天魁 +0.30",
+        "[sanhe] 对宫财帛宫廉贞(庙) +0.50",
+        "[sanhe] 对宫财帛宫天相(得) +0.15",
+        "[sanhe] 对宫财帛宫天马 +0.15",
+        "[feixing] 生年廉贞化禄入财帛宫 +1.00",
+        "[feixing] 福德宫天机离心自化忌 +0.50"
+      ],
+      "counter_evidence": [
+        "[sanhe] 三合迁移宫陀罗 -0.36"
+      ],
+      "conditional": false,
+      "uncertainty": null,
+      "period": "本命"
+    }
+  },
+  "conflicts": [
+    {
+      "topic": "事业",
+      "type": "方向冲突",
+      "routes": [
+        "sanhe",
+        "feixing"
+      ],
+      "detail": "sanhe=支持(强度1) vs feixing=不利(强度2)",
+      "resolution": "按路线权重裁决，败方依据保留为反证"
+    },
+    {
+      "topic": "事业",
+      "type": "方向冲突",
+      "routes": [
+        "feixing",
+        "geju"
+      ],
+      "detail": "feixing=不利(强度2) vs geju=支持(强度1)",
+      "resolution": "按路线权重裁决，败方依据保留为反证"
+    }
+  ],
+  "opportunity_risk": {
+    "opportunities": [
+      {
+        "topic": "性格",
+        "direction": "支持",
+        "strength": 1,
+        "period": "本命",
+        "evidence": [
+          "[sanhe] 本宫命宫紫微(庙) +1.00",
+          "[sanhe] 本宫命宫天府(得) +0.30",
+          "[sanhe] 本宫命宫左辅 +0.50",
+          "[sanhe] 本宫命宫文昌 +0.50",
+          "[sanhe] 三合财帛宫廉贞(庙) +0.60",
+          "[sanhe] 三合财帛宫天相(得) +0.18",
+          "[sanhe] 三合财帛宫天马 +0.18",
+          "[sanhe] 对宫迁移宫七杀(旺) +0.35",
+          "[feixing] 生年廉贞化禄入财帛宫 +1.20",
+          "[feixing] 命宫紫微向心自化权 +0.28",
+          "[feixing] 命宫左辅向心自化科 +0.21",
+          "[geju] 紫府同宫于命宫 +2.00",
+          "[geju] 府相朝垣（三方会照） +1.50"
+        ],
+        "counter_evidence": [
+          "[sanhe] 三合官禄宫太阳(陷) -0.42",
+          "[sanhe] 三合官禄宫火星 -0.36",
+          "[sanhe] 对宫迁移宫陀罗 -0.30",
+          "[feixing] 生年太阳化忌入官禄宫 -1.50",
+          "[feixing] 命宫文昌离心自化科 -0.30"
+        ],
+        "conditional": false,
+        "uncertainty": null,
+        "conflicts": []
+      },
+      {
+        "topic": "财富",
+        "direction": "支持",
+        "strength": 1,
+        "period": "本命",
+        "evidence": [
+          "[sanhe] 本宫财帛宫廉贞(庙) +1.00",
+          "[sanhe] 本宫财帛宫天相(得) +0.30",
+          "[sanhe] 本宫财帛宫天马 +0.30",
+          "[sanhe] 三合命宫紫微(庙) +0.60",
+          "[sanhe] 三合命宫天府(得) +0.18",
+          "[sanhe] 三合命宫左辅 +0.30",
+          "[sanhe] 三合命宫文昌 +0.30",
+          "[sanhe] 对宫福德宫天机(得) +0.15",
+          "[sanhe] 对宫福德宫文曲 +0.25",
+          "[feixing] 生年廉贞化禄入财帛宫 +2.00",
+          "[geju] 府相朝垣（三方会照） +1.50"
+        ],
+        "counter_evidence": [
+          "[sanhe] 三合官禄宫太阳(陷) -0.42",
+          "[sanhe] 三合官禄宫火星 -0.36",
+          "[feixing] 生年太阳化忌入官禄宫 -1.50",
+          "[feixing] 财帛宫廉贞离心自化禄 -0.80"
+        ],
+        "conditional": false,
+        "uncertainty": null,
+        "conflicts": []
+      },
+      {
+        "topic": "福德",
+        "direction": "支持",
+        "strength": 1,
+        "period": "本命",
+        "evidence": [
+          "[sanhe] 本宫福德宫天机(得) +0.30",
+          "[sanhe] 本宫福德宫文曲 +0.50",
+          "[sanhe] 三合迁移宫七杀(旺) +0.42",
+          "[sanhe] 三合夫妻宫贪狼(平) +0.00",
+          "[sanhe] 三合夫妻宫天魁 +0.30",
+          "[sanhe] 对宫财帛宫廉贞(庙) +0.50",
+          "[sanhe] 对宫财帛宫天相(得) +0.15",
+          "[sanhe] 对宫财帛宫天马 +0.15",
+          "[feixing] 生年廉贞化禄入财帛宫 +1.00",
+          "[feixing] 福德宫天机离心自化忌 +0.50"
+        ],
+        "counter_evidence": [
+          "[sanhe] 三合迁移宫陀罗 -0.36"
+        ],
+        "conditional": false,
+        "uncertainty": null,
+        "conflicts": []
+      }
+    ],
+    "risks": [],
+    "watch": [
+      {
+        "topic": "事业",
+        "direction": "混合",
+        "strength": 0,
+        "period": "大限43-52岁",
+        "evidence": [
+          "[sanhe] 三合财帛宫廉贞(庙) +0.60",
+          "[sanhe] 三合财帛宫天相(得) +0.18",
+          "[sanhe] 三合财帛宫天马 +0.18",
+          "[sanhe] 三合命宫紫微(庙) +0.60",
+          "[sanhe] 三合命宫天府(得) +0.18",
+          "[sanhe] 三合命宫左辅 +0.30",
+          "[sanhe] 三合命宫文昌 +0.30",
+          "[sanhe] 对宫夫妻宫贪狼(平) +0.00",
+          "[sanhe] 对宫夫妻宫天魁 +0.25",
+          "[feixing] 生年廉贞化禄入财帛宫 +1.20",
+          "[geju] 府相朝垣（三方会照） +1.50"
+        ],
+        "counter_evidence": [
+          "[sanhe] 本宫官禄宫太阳(陷) -0.70",
+          "[sanhe] 本宫官禄宫火星 -0.60",
+          "[feixing] 生年太阳化忌入官禄宫 -2.50",
+          "[feixing] 官禄宫太阳离心自化禄 -0.80"
+        ],
+        "conditional": false,
+        "uncertainty": null,
+        "conflicts": [
+          {
+            "topic": "事业",
+            "type": "方向冲突",
+            "routes": [
+              "sanhe",
+              "feixing"
+            ],
+            "detail": "sanhe=支持(强度1) vs feixing=不利(强度2)",
+            "resolution": "按路线权重裁决，败方依据保留为反证"
+          },
+          {
+            "topic": "事业",
+            "type": "方向冲突",
+            "routes": [
+              "feixing",
+              "geju"
+            ],
+            "detail": "feixing=不利(强度2) vs geju=支持(强度1)",
+            "resolution": "按路线权重裁决，败方依据保留为反证"
+          }
+        ]
+      },
+      {
+        "topic": "关系",
+        "direction": "混合",
+        "strength": 0,
+        "period": "本命",
+        "evidence": [
+          "[sanhe] 本宫夫妻宫贪狼(平) +0.00",
+          "[sanhe] 本宫夫妻宫天魁 +0.50",
+          "[sanhe] 三合福德宫天机(得) +0.18",
+          "[sanhe] 三合福德宫文曲 +0.30",
+          "[sanhe] 三合迁移宫七杀(旺) +0.42"
+        ],
+        "counter_evidence": [
+          "[sanhe] 三合迁移宫陀罗 -0.36",
+          "[sanhe] 对宫官禄宫太阳(陷) -0.35",
+          "[sanhe] 对宫官禄宫火星 -0.30",
+          "[feixing] 生年太阳化忌入官禄宫 -1.25"
+        ],
+        "conditional": false,
+        "uncertainty": null,
+        "conflicts": []
+      },
+      {
+        "topic": "迁移",
+        "direction": "支持",
+        "strength": 0,
+        "period": "本命",
+        "evidence": [
+          "[sanhe] 本宫迁移宫七杀(旺) +0.70",
+          "[sanhe] 三合夫妻宫贪狼(平) +0.00",
+          "[sanhe] 三合夫妻宫天魁 +0.30",
+          "[sanhe] 三合福德宫天机(得) +0.18",
+          "[sanhe] 三合福德宫文曲 +0.30",
+          "[sanhe] 对宫命宫紫微(庙) +0.50",
+          "[sanhe] 对宫命宫天府(得) +0.15",
+          "[sanhe] 对宫命宫左辅 +0.25",
+          "[sanhe] 对宫命宫文昌 +0.25"
+        ],
+        "counter_evidence": [
+          "[sanhe] 本宫迁移宫陀罗 -0.60"
+        ],
+        "conditional": false,
+        "uncertainty": null,
+        "conflicts": []
+      }
+    ],
+    "note": "混合/弱支持/无法确定单列待观察，不硬分机会风险"
+  },
+  "quji_bixiong": {
+    "quji": [
+      {
+        "topic": "性格",
+        "action": "积累：把优势用在可观察的场景里复盘",
+        "condition": "时段 本命，方向支持强度1",
+        "conflicts": [],
+        "conditional": false,
+        "uncertainty": null,
+        "observation": "下一次同类场景中，支持依据是否实际出现",
+        "layer": "通用经验建议，非命理承诺"
+      },
+      {
+        "topic": "财富",
+        "action": "积累：以可逆小步验证收益模式，不情绪化大额投入",
+        "condition": "时段 本命，方向支持强度1",
+        "conflicts": [],
+        "conditional": false,
+        "uncertainty": null,
+        "observation": "下一次同类场景中，支持依据是否实际出现",
+        "layer": "通用经验建议，非命理承诺"
+      },
+      {
+        "topic": "福德",
+        "action": "积累：保留恢复与思考的固定时段",
+        "condition": "时段 本命，方向支持强度1",
+        "conflicts": [],
+        "conditional": false,
+        "uncertainty": null,
+        "observation": "下一次同类场景中，支持依据是否实际出现",
+        "layer": "通用经验建议，非命理承诺"
+      }
+    ],
+    "bixiong": [],
+    "watch": [
+      {
+        "topic": "事业",
+        "conflicts": [
+          {
+            "topic": "事业",
+            "type": "方向冲突",
+            "routes": [
+              "sanhe",
+              "feixing"
+            ],
+            "detail": "sanhe=支持(强度1) vs feixing=不利(强度2)",
+            "resolution": "按路线权重裁决，败方依据保留为反证"
+          },
+          {
+            "topic": "事业",
+            "type": "方向冲突",
+            "routes": [
+              "feixing",
+              "geju"
+            ],
+            "detail": "feixing=不利(强度2) vs geju=支持(强度1)",
+            "resolution": "按路线权重裁决，败方依据保留为反证"
+          }
+        ],
+        "conditional": false,
+        "uncertainty": null
+      },
+      {
+        "topic": "关系",
+        "conflicts": [],
+        "conditional": false,
+        "uncertainty": null
+      },
+      {
+        "topic": "迁移",
+        "conflicts": [],
+        "conditional": false,
+        "uncertainty": null
+      }
+    ]
+  },
+  "note": "后台判断账本; 前台表达按 expression-lite.md; 权重启发式未经预测有效性验证",
+  "scenario": {
+    "topic": "事业",
+    "user_facts": [],
+    "constraints": [],
+    "source_note": "user_facts 为用户自述，未核实，不作推演证据",
+    "degraded": false,
+    "direction": "混合",
+    "strength": 0,
+    "period": "大限43-52岁",
+    "advantage_evidence": [
+      "[sanhe] 三合财帛宫廉贞(庙) +0.60",
+      "[sanhe] 三合财帛宫天相(得) +0.18",
+      "[sanhe] 三合财帛宫天马 +0.18",
+      "[sanhe] 三合命宫紫微(庙) +0.60",
+      "[sanhe] 三合命宫天府(得) +0.18",
+      "[sanhe] 三合命宫左辅 +0.30",
+      "[sanhe] 三合命宫文昌 +0.30",
+      "[sanhe] 对宫夫妻宫贪狼(平) +0.00",
+      "[sanhe] 对宫夫妻宫天魁 +0.25",
+      "[feixing] 生年廉贞化禄入财帛宫 +1.20",
+      "[geju] 府相朝垣（三方会照） +1.50"
+    ],
+    "cost_evidence": [
+      "[sanhe] 本宫官禄宫太阳(陷) -0.70",
+      "[sanhe] 本宫官禄宫火星 -0.60",
+      "[feixing] 生年太阳化忌入官禄宫 -2.50",
+      "[feixing] 官禄宫太阳离心自化禄 -0.80"
+    ],
+    "conditional": false,
+    "uncertainty": null,
+    "conflicts": [
+      {
+        "topic": "事业",
+        "type": "方向冲突",
+        "routes": [
+          "sanhe",
+          "feixing"
+        ],
+        "detail": "sanhe=支持(强度1) vs feixing=不利(强度2)",
+        "resolution": "按路线权重裁决，败方依据保留为反证"
+      },
+      {
+        "topic": "事业",
+        "type": "方向冲突",
+        "routes": [
+          "feixing",
+          "geju"
+        ],
+        "detail": "feixing=不利(强度2) vs geju=支持(强度1)",
+        "resolution": "按路线权重裁决，败方依据保留为反证"
+      }
+    ]
+  },
+  "_facts_keys": [
+    "annual",
+    "birth_transform_landings",
+    "counts",
+    "decade",
+    "degraded",
+    "sanfang_sizheng",
+    "self_transforms",
+    "validation_issues"
+  ]
+}

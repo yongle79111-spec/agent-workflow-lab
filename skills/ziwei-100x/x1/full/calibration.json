@@ -1,0 +1,224 @@
+{
+ "checks": {
+  "charts": 518400,
+  "distinct_k": 518400,
+  "jz_groups": 0,
+  "palace_rows": 14515200,
+  "major_per_chart_bad": 0,
+  "distinct_features": 2467
+ },
+ "calibration": [
+  {
+   "feature": "紫微@命宫",
+   "full_count": 43200,
+   "full_pct": 8.333,
+   "shard14_count": 792,
+   "shard14_pct": 9.167
+  },
+  {
+   "feature": "空宫@命宫",
+   "full_count": 85824,
+   "full_pct": 16.556,
+   "shard14_count": 1368,
+   "shard14_pct": 15.833
+  },
+  {
+   "feature": "天府@命宫",
+   "full_count": 43200,
+   "full_pct": 8.333,
+   "shard14_count": 744,
+   "shard14_pct": 8.611
+  },
+  {
+   "feature": "化忌@官禄宫",
+   "full_count": 42624,
+   "full_pct": 8.222,
+   "shard14_count": 720,
+   "shard14_pct": 8.333
+  },
+  {
+   "feature": "五行局:水二局",
+   "full_count": 103680,
+   "full_pct": 20.0,
+   "shard14_count": 2880,
+   "shard14_pct": 33.333
+  },
+  {
+   "feature": "天府+紫微@命宫",
+   "full_count": 7488,
+   "full_pct": 1.444,
+   "shard14_count": 168,
+   "shard14_pct": 1.944
+  },
+  {
+   "feature": "身命同宫:True",
+   "full_count": 86400,
+   "full_pct": 16.667,
+   "shard14_count": 1440,
+   "shard14_pct": 16.667
+  },
+  {
+   "feature": "化禄@命宫",
+   "full_count": 45792,
+   "full_pct": 8.833,
+   "shard14_count": 816,
+   "shard14_pct": 9.444
+  },
+  {
+   "feature": "化权@命宫",
+   "full_count": 42768,
+   "full_pct": 8.25,
+   "shard14_count": 792,
+   "shard14_pct": 9.167
+  },
+  {
+   "feature": "化科@命宫",
+   "full_count": 43056,
+   "full_pct": 8.306,
+   "shard14_count": 720,
+   "shard14_pct": 8.333
+  },
+  {
+   "feature": "化忌@命宫",
+   "full_count": 44928,
+   "full_pct": 8.667,
+   "shard14_count": 792,
+   "shard14_pct": 9.167
+  }
+ ],
+ "combo_ziwei_tianfu_ming": {
+  "full_count": 7488,
+  "full_pct": 1.444,
+  "shard14_count": 168,
+  "shard14_pct": 1.944
+ },
+ "wxj_dist": [
+  {
+   "wxj": "土五局",
+   "count": 103680,
+   "pct": 20.0
+  },
+  {
+   "wxj": "木三局",
+   "count": 103680,
+   "pct": 20.0
+  },
+  {
+   "wxj": "水二局",
+   "count": 103680,
+   "pct": 20.0
+  },
+  {
+   "wxj": "火六局",
+   "count": 103680,
+   "pct": 20.0
+  },
+  {
+   "wxj": "金四局",
+   "count": 103680,
+   "pct": 20.0
+  }
+ ],
+ "top20": [
+  {
+   "feature": "身命同宫:False",
+   "count": 432000,
+   "pct": 83.333
+  },
+  {
+   "feature": "五行局:水二局",
+   "count": 103680,
+   "pct": 20.0
+  },
+  {
+   "feature": "五行局:木三局",
+   "count": 103680,
+   "pct": 20.0
+  },
+  {
+   "feature": "五行局:火六局",
+   "count": 103680,
+   "pct": 20.0
+  },
+  {
+   "feature": "五行局:金四局",
+   "count": 103680,
+   "pct": 20.0
+  },
+  {
+   "feature": "五行局:土五局",
+   "count": 103680,
+   "pct": 20.0
+  },
+  {
+   "feature": "身命同宫:True",
+   "count": 86400,
+   "pct": 16.667
+  },
+  {
+   "feature": "空宫@父母宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "空宫@夫妻宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "空宫@兄弟宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "空宫@仆役宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "空宫@疾厄宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "空宫@财帛宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "空宫@迁移宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "空宫@命宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "空宫@福德宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "空宫@官禄宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "空宫@田宅宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "空宫@子女宫",
+   "count": 85824,
+   "pct": 16.556
+  },
+  {
+   "feature": "化禄@命宫",
+   "count": 45792,
+   "pct": 8.833
+  }
+ ]
+}
