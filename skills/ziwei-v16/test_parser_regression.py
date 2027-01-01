@@ -149,5 +149,65 @@ class UnknownFieldIsolation(unittest.TestCase):
         p = [x for x in c["palaces"] if x["name"] == "官禄宫"][0]
         self.assertEqual([s["name"] for s in p["major_stars"]], ["紫微"])
 
+class UnknownFieldBoundaryBypass(unittest.TestCase):
+    """语法优先识别: 任意键名长度/空格数/标签名均隔离, 下游评分不变。"""
+    LABELS = ["未知字段", "其他附加说明信息补充", "附注", "备注", "说明文字",
+              "超长任意字段名称超过八个字符了", "x", "ABC说明", "任意标签名称测试"]
+    def variants(self):
+        for label in self.LABELS:
+            yield f"{label} : 紫微[旺]"
+            yield f"{label}     : 紫微[旺]"
+            yield f"{label}：紫微[旺][化禄]、天府[庙]"
+            yield f"{label}:紫微(旺),天府(庙)"
+            yield f"[{label}] 紫微[旺]"
+            yield f"【{label}】 天府[庙]、太阳[生年忌]"
+            yield f"[{label}]：紫微[旺]"
+    def test_parameterized_isolation(self):
+        for line in self.variants():
+            with self.subTest(line=line):
+                c = chart_parser.parse(f"官禄宫[壬戌]\n主星 : 无\n{line}")
+                p = [x for x in c["palaces"] if x["name"] == "官禄宫"][0]
+                self.assertEqual(p["major_stars"] + p["minor_stars"] + p["small_stars"], [])
+                self.assertEqual(p["self_transform"], [])
+                self.assertEqual(c["birth_transforms"],
+                                 {"lu": None, "quan": None, "ke": None, "ji": None})
+                self.assertTrue(c["completeness"]["unsupported"])
+    def test_downstream_scoring_unchanged(self):
+        import pipeline
+        base = ("性别：男\n五行局数：木三局\n"
+                "命 宫 [丙寅] [虚岁3-12]\n主星：[紫微(庙)] [天府(得)]\n"
+                "官 禄 宫 [庚午] [虚岁43-52]\n主星：[太阳(陷)[生年忌]]\n")
+        out1, _ = pipeline.run(base, age=45)
+        for line in self.variants():
+            with self.subTest(line=line):
+                variant = base.replace("主星：[太阳(陷)[生年忌]]",
+                                       "主星：[太阳(陷)[生年忌]]\n" + line)
+                self.assertNotEqual(base, variant)
+                out2, _ = pipeline.run(variant, age=45)
+                self.assertEqual(out1["topics"], out2["topics"])
+                self.assertEqual(out1["conflicts"], out2["conflicts"])
+    def test_metadata_not_degraded(self):
+        text = ("API版本：2.1\n符号说明：↓离心自化 ↑向心自化\n紫微[旺]为示例\n"
+                "限流叠宫：大限流年叠宫说明\n性别：男\n五行局数：木三局\n"
+                "命宫 [丙寅]\n主星：紫微(庙)")
+        c = chart_parser.parse(text)
+        self.assertEqual(len(c["extensions"]["metadata"]), 4)
+        self.assertEqual(c["completeness"]["unsupported"], [])
+        self.assertFalse(any("API" in d or "符号说明" in d or "限流" in d
+                             for d in c["completeness"]["degraded_conclusions"]))
+        self.assertEqual(c["gender"], "男")
+        p = [x for x in c["palaces"] if x["name"] == "命宫"][0]
+        self.assertEqual([s["name"] for s in p["major_stars"]], ["紫微"])
+    def test_keyless_star_line_variants_compatible(self):
+        for line, names in [("紫微(庙)、天府(得)", ["紫微", "天府"]),
+                            ("[紫微(庙)] [天府(得)]", ["紫微", "天府"]),
+                            ("左辅(庙)、文昌(利)", ["左辅", "文昌"])]:
+            with self.subTest(line=line):
+                c = chart_parser.parse(f"官禄宫[壬戌]\n{line}")
+                p = [x for x in c["palaces"] if x["name"] == "官禄宫"][0]
+                got = [s["name"] for s in p["major_stars"] + p["minor_stars"]]
+                self.assertEqual(got, names)
+
+
 if __name__ == "__main__":
     unittest.main()

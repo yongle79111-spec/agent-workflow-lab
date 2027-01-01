@@ -46,6 +46,64 @@ _HEADER_TAGS = ("来因", "身宫")
 FIELD_NAMES = {"主星", "辅星", "副星", "小星", "杂曜", "神煞", "星曜", "星",
                "大限", "流年", "小限", "自化", "四化", "生年四化"}
 
+# 无键星曜行合法语法: 每 token 星名须在已知星曜词表内(主/辅/小星/神煞/长生博士诸神),
+# 任意标签词(附注/说明等)不在词表, 整行不按星曜行处理, 防标签污染
+MINOR_STARS = {"左辅", "右弼", "文昌", "文曲", "天魁", "天钺", "禄存", "天马",
+               "擎羊", "陀罗", "火星", "铃星", "地空", "地劫"}
+SMALL_STARS = {"天喜", "天姚", "红鸾", "天刑", "天巫", "天月", "阴煞", "台辅",
+               "封诰", "天官", "天福", "天厨", "天才", "天寿", "龙池", "凤阁",
+               "孤辰", "寡宿", "蜚廉", "破碎", "华盖", "咸池", "月德", "天德",
+               "天虚", "天哭", "天使", "天伤", "截空", "旬空", "空亡", "副截",
+               "副旬", "天贵", "恩光", "三台", "八座", "解神", "天解", "地解",
+               "年解", "天哭", "天虚", "龙德", "白虎", "吊客", "丧门", "贯索",
+               "官符", "小耗", "大耗", "岁建", "晦气", "病符", "博士", "力士",
+               "青龙", "将军", "奏书", "飞廉", "喜神", "伏兵", "官府", "长生",
+               "沐浴", "冠带", "临官", "帝旺", "衰", "病", "死", "墓", "绝",
+               "胎", "养", "天伤", "天使"}
+KNOWN_STARS = MAJOR_STARS | MINOR_STARS | SMALL_STARS
+# 无关元数据: 导出工具的版本/符号说明/叠宫说明等, 不影响推演, 记录但不降级;
+# 与真正影响推演的缺失/未知字段区分(后者仍入 unsupported 并降级)
+_METADATA_KEYS = {"api版本", "版本", "软件版本", "排盘版本", "符号说明",
+                  "限流叠宫", "叠宫说明", "生成时间", "导出时间", "排盘软件"}
+_METADATA_SUBSTR = ("符号说明", "限流叠宫", "api版本")
+
+
+def _is_metadata_key(key):
+    if not key:
+        return False
+    k = key.lower()
+    return k in _METADATA_KEYS or any(s in k for s in _METADATA_SUBSTR)
+
+
+def _bare_star_line(line):
+    """明确合法星曜语法: 整行仅由已知星曜 token 以分隔符连接组成。
+    任一 token 星名不在词表(任意标签/字段名/附注) -> 不是无键星曜行。"""
+    tokens = _split_star_tokens(line)
+    if not tokens:
+        return None
+    stars = []
+    for tok in tokens:
+        star = parse_star_token(tok)
+        if star is None or star["name"] not in KNOWN_STARS:
+            return None
+        stars.append(star)
+    return stars
+
+
+def _split_kv(line):
+    """先识别行语法结构, 再判断字段是否受支持: 首个冒号前为键名候选,
+    不限键名长度/空格数; 前缀本身是合法无键星曜行或含列表分隔符时不是键值行。"""
+    m = re.match(r"^([^:：]+)[:：]\s*(.*)$", line)
+    if not m:
+        return None
+    prefix = m.group(1).strip()
+    if not prefix or re.search(r"[、，,；;]", prefix):
+        return None
+    if _bare_star_line(prefix) is not None:
+        return None
+    key = re.sub(r"[\s\[\]【】]", "", prefix)
+    return key, m.group(2).strip()
+
 
 def _empty_palace(name):
     return {"name": name, "branch": None, "stem": None, "present": False,
@@ -249,13 +307,14 @@ def parse(text):
         "completeness": {"missing": [], "degraded_conclusions": [],
                          "field_states": {}, "conflicts": [],
                          "parse_failed": [], "unsupported": []},
-        "extensions": {"provenance": [], "unparsed_lines": []},
+        "extensions": {"provenance": [], "unparsed_lines": [], "metadata": []},
     }
     by_name = {p["name"]: p for p in chart["palaces"]}
     prov = chart["extensions"]["provenance"]
     unparsed = chart["extensions"]["unparsed_lines"]
     shen_palace_name = None
     current = None
+    metadata_mode = False
     parse_failed = chart["completeness"]["parse_failed"]
     unsupported = chart["completeness"]["unsupported"]
 
@@ -312,6 +371,7 @@ def parse(text):
             if looks_like_block:
                 if raw_name != name:
                     prov.append(f"宫名别名归一: {raw_name}->{name}")
+                metadata_mode = False
                 current = by_name[name]
                 current["present"] = True
                 current["source_lines"].append(idx + 1)
@@ -337,7 +397,10 @@ def parse(text):
             um = _UNKNOWN_TITLE_RE.match(line)
             if um:
                 uname = re.sub(r"\s+", "", um.group(1))
-                if (uname not in PALACE_ORDER and uname not in PALACE_ALIASES
+                if (_is_metadata_key(re.sub(r"[\s\[\]【】:：].*$", "", line))
+                        or _is_metadata_key(re.sub(r"[\s\[\]【】:：]", "", line))):
+                    pass  # 元数据行落入下方元数据处理, 不作未知宫位标题
+                elif (uname not in PALACE_ORDER and uname not in PALACE_ALIASES
                         and uname not in ("身宫",)
                         and not uname.startswith(("流年", "大限", "小限"))
                         and not line.startswith("身宫在")):
@@ -350,8 +413,23 @@ def parse(text):
         if body_at:
             shen_palace_name = PALACE_ALIASES.get(body_at.group(1), body_at.group(1))
             continue
-        kv = re.match(r"^([^:：]{1,8})[:：]\s*(.*)$", line)
-        key, value = (re.sub(r"[\s\[\]【】]", "", kv.group(1)), kv.group(2).strip()) if kv else (None, line)
+        kv = _split_kv(line)
+        key, value = kv if kv else (None, line)
+        # 元数据段/行: 记录不降级; 段内行不参与解析, 防说明文字污染星曜
+        if _is_metadata_key(key) or _is_metadata_key(re.sub(r"[\s\[\]【】:：]", "", line)):
+            metadata_mode = True
+            chart["extensions"]["metadata"].append(raw.strip())
+            continue
+        if metadata_mode:
+            if key in _META_KEYS or key in FIELD_NAMES or key in (
+                    "性别", "五行局", "五行局数", "命宫", "身宫", "宫干", "天干",
+                    "地支", "大限虚岁", "虚岁", "大限范围", "小限虚岁", "流年虚岁",
+                    "流年命宫") or (key and ("四化" in key or "自化" in key)) \
+                    or _bare_star_line(line) is not None:
+                metadata_mode = False
+            else:
+                chart["extensions"]["metadata"].append(raw.strip())
+                continue
         if key in _META_KEYS or line in _META_KEYS:
             continue
 
@@ -444,16 +522,20 @@ def parse(text):
             unsupported.append(f"未知字段: {raw.strip()}")
             unparsed.append(raw.strip())
             continue
-        # 方括号未知标签行: [未知字段] 紫微[旺] (无冒号) 同样隔离;
-        # 合法无键星曜行以星曜标注开头, 标签含字段/未知字样才判定
-        if re.match(r"^[\[【][^\]】]*(?:字段|未知)[^\]】]*[\]】]", line):
+        # 方括号标签行: [任意标签] 紫微[旺] (无冒号) 隔离, 不靠关键词黑名单;
+        # 合法无键星曜行整行符合星曜语法(见 _bare_star_line), 标签行不符合
+        if line[0] in "[【" and _bare_star_line(line) is None:
             unsupported.append(f"未知字段: {raw.strip()}")
             unparsed.append(raw.strip())
             continue
-        # 宫内无键行: 形如「紫微(庙)、天府(得)」按星曜行容错
-        if current is not None and ("、" in line or "[" in line) and parse_star_list(line):
-            _add_stars(current, parse_star_list(line))
-            continue
+        # 宫内无键星曜行: 形如「紫微(庙)、天府(得)」, 整行须符合合法星曜语法
+        if current is not None:
+            bare_stars = _bare_star_line(line)
+            if bare_stars:
+                _add_stars(current, bare_stars)
+                continue
+        if current is not None and any(n in line for n in KNOWN_STARS):
+            unsupported.append(f"未知字段: {raw.strip()}")
         unparsed.append(raw.strip())
 
     _derive(chart, by_name, shen_palace_name)
