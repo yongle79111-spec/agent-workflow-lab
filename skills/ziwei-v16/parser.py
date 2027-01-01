@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""V12 模块 A：文墨天机导出文本解析器。
+
+容错原则（见 schema.md）：字段缺失标记不补造；同一文本内明示信息可互相
+定位派生并记 provenance；未识别行保留在 extensions.unparsed_lines。
+纯 Python 标准库。用法: python3 parser.py <命盘文本文件>  (输出 JSON)
+"""
+import json
+import re
+import sys
+
+BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
+STEMS = "甲乙丙丁戊己庚辛壬癸"
+PALACE_ORDER = ["命宫", "兄弟宫", "夫妻宫", "子女宫", "财帛宫", "疾厄宫",
+                "迁移宫", "交友宫", "官禄宫", "田宅宫", "福德宫", "父母宫"]
+PALACE_ALIASES = {"仆役宫": "交友宫", "奴仆宫": "交友宫",
+                  "事业宫": "官禄宫", "相貌宫": "父母宫"}
+MAJOR_STARS = {"紫微", "天机", "太阳", "武曲", "天同", "廉贞", "天府",
+               "太阴", "贪狼", "巨门", "天相", "天梁", "七杀", "破军"}
+BRIGHTNESS = "庙旺得利平不陷"
+TRANSFORMS = "禄权科忌"
+TRANSFORM_KEYS = {"禄": "lu", "权": "quan", "科": "ke", "忌": "ji"}
+
+_NAME_ALT = "|".join(sorted(PALACE_ORDER + list(PALACE_ALIASES), key=len, reverse=True))
+# 宫块头: 【命宫】丙寅 / [命宫] 丙寅 / 命宫[丙寅] / 命宫：丙寅 / 命宫 丙寅 / 【命宫·丙寅】
+_HEADER_RE = re.compile(
+    r"^\s*[\[【]?\s*(" + _NAME_ALT + r")\s*[\]】]?\s*[·:：]?\s*"
+    r"[\[【(（]?\s*([" + STEMS + r"]?)([" + BRANCHES + r"]?)\s*[\]】)）]?\s*"
+    r"(（身宫）|\(身宫\))?\s*$")
+_STAR_TOKEN_SPLIT = re.compile(r"[、，,；;·\s]+")
+
+
+def _empty_palace(name):
+    return {"name": name, "branch": None, "stem": None, "present": False,
+            "major_stars": [], "minor_stars": [], "self_transform": [],
+            "decade_range": None, "annual_years": []}
+
+
+def parse_star_token(token):
+    """解析单个星曜标注，如 紫微(庙)[禄] / 武曲(旺)化科 / 左辅庙 / 禄存(庙)。
+    自化标注与生年四化分离: 武曲(旺)[自化禄] / 武曲自化禄 / [离心自化忌]
+    只进返回的 self_transform, 绝不写 transform(生年四化)。"""
+    token = token.strip().strip("、，,；;·")
+    if not token:
+        return None
+    brightness = None
+    transform = None
+    self_transform = []
+    unparsed = []
+    # 括号内标注: (庙) [禄] （旺） 【科】 [自化禄] [离心自化忌]
+    for inner in re.findall(r"[\[【(（]([^\]】)）]*)[\]】)）]", token):
+        if "自化" in inner:
+            m = re.search(r"(离心|向心)?自化([" + TRANSFORMS + r"])", inner)
+            if m:
+                self_transform.append({"transform": m.group(2),
+                                       "direction": m.group(1)})
+            else:
+                unparsed.append(inner)  # 不支持的自化标注保留降级, 不猜
+            continue
+        for ch in inner:
+            if ch in BRIGHTNESS and brightness is None:
+                brightness = ch
+            elif ch in TRANSFORMS and transform is None:
+                transform = ch
+    name = re.sub(r"[\[【(（][^\]】)）]*[\]】)）]", "", token)
+    # 自化后缀须先于化X后缀匹配, 否则 武曲自化禄 会误判生年化禄
+    m = re.search(r"(离心|向心)?自化([" + TRANSFORMS + r"])$", name)
+    if m:
+        self_transform.append({"transform": m.group(2), "direction": m.group(1)})
+        name = name[:m.start()]
+    else:
+        # 化X 后缀 (注意 禄存 的禄在名首, 不匹配 化禄 模式, 安全)
+        m = re.search(r"化([" + TRANSFORMS + r"])$", name)
+        if m:
+            transform = transform or m.group(1)
+            name = name[:m.start()]
+    # 亮度后缀单字, 如 左辅庙; 星名至少保留 2 字
+    if len(name) >= 3 and name[-1] in BRIGHTNESS and brightness is None:
+        brightness = name[-1]
+        name = name[:-1]
+    name = name.strip()
+    if not name or not re.fullmatch(r"[\u4e00-\u9fff]{1,4}", name):
+        return None
+    star = {"name": name, "brightness": brightness, "transform": transform}
+    if self_transform:
+        star["self_transform"] = self_transform
+    if unparsed:
+        star["unparsed_annotations"] = unparsed
+    return star
+
+
+def _add_stars(palace, stars, bucket=None):
+    """星曜入宫; 星曜标注里的自化分离进 palace.self_transform。"""
+    for star in stars:
+        for st in star.pop("self_transform", []):
+            palace["self_transform"].append(
+                {"star": star["name"], "transform": st["transform"],
+                 "direction": st["direction"]})
+        b = bucket or ("major_stars" if star["name"] in MAJOR_STARS else "minor_stars")
+        palace[b].append(star)
+
+
+def parse_star_list(text):
+    stars = []
+    for tok in _STAR_TOKEN_SPLIT.split(text.strip()):
+        star = parse_star_token(tok)
+        if star:
+            stars.append(star)
+    return stars
+
+
+def _parse_transform_line(text):
+    """生年四化行: 廉贞化禄、破军化权… 或 禄:廉贞 权:破军…"""
+    result = {}
+    for star, tr in re.findall(r"([\u4e00-\u9fff]{2})化([" + TRANSFORMS + r"])", text):
+        result[TRANSFORM_KEYS[tr]] = star
+    if not result:
+        for tr, star in re.findall(r"化?([" + TRANSFORMS + r"])\s*[:：\-—]\s*([\u4e00-\u9fff]{2})", text):
+            result[TRANSFORM_KEYS[tr]] = star
+    return result
+
+
+def _parse_self_transform(text):
+    """自化行: 武曲自化禄 / 离心自化禄(武曲) / 自化:武曲禄 …"""
+    direction = None
+    if "离心" in text:
+        direction = "离心"
+    elif "向心" in text:
+        direction = "向心"
+    out = []
+    for star, tr in re.findall(r"([\u4e00-\u9fff]{2})自化([" + TRANSFORMS + r"])", text):
+        out.append({"star": star, "transform": tr, "direction": direction})
+    if not out:
+        for tr, star in re.findall(r"自化([" + TRANSFORMS + r"])[(（]([\u4e00-\u9fff]{2})[)）]", text):
+            out.append({"star": star, "transform": tr, "direction": direction})
+    return out
+
+
+def parse(text):
+    chart = {
+        "schema_version": "v12a-1",
+        "source": "文墨天机文本",
+        "gender": None,
+        "five_element_bureau": None,
+        "ming_gong": None,
+        "shen_gong": None,
+        "palaces": [_empty_palace(n) for n in PALACE_ORDER],
+        "birth_transforms": {"lu": None, "quan": None, "ke": None, "ji": None},
+        "completeness": {"missing": [], "degraded_conclusions": []},
+        "extensions": {"provenance": [], "unparsed_lines": []},
+    }
+    by_name = {p["name"]: p for p in chart["palaces"]}
+    prov = chart["extensions"]["provenance"]
+    unparsed = chart["extensions"]["unparsed_lines"]
+    shen_palace_name = None
+    current = None
+
+    lines = [ln.rstrip() for ln in text.splitlines()]
+    for idx, raw in enumerate(lines):
+        line = raw.strip().strip("-*#> ").strip()
+        if not line or re.fullmatch(r"[-=_—~·\s]+", line):
+            continue
+        if "文墨天机" in line or "紫微斗数命盘" in line:
+            continue
+
+        # --- 宫块头判定 ---
+        m = _HEADER_RE.match(line)
+        if m:
+            raw_name, stem, branch, body_mark = m.groups()
+            name = PALACE_ALIASES.get(raw_name, raw_name)
+            # 裸信息行「命宫：寅」: 无宫干、无括号, 且下一行不是星曜/大限行 -> 信息行
+            bracketed = line[0] in "[【"
+            nxt = next((l.strip() for l in lines[idx + 1:] if l.strip()), "")
+            looks_like_block = bracketed or bool(stem) or bool(body_mark) or \
+                bool(re.match(r"(主星|辅星|副星|杂曜|星曜|大限|流年|自化)", nxt))
+            if looks_like_block:
+                if raw_name != name:
+                    prov.append(f"宫名别名归一: {raw_name}->{name}")
+                current = by_name[name]
+                current["present"] = True
+                if stem:
+                    current["stem"] = stem
+                if branch:
+                    current["branch"] = branch
+                if body_mark:
+                    shen_palace_name = name
+                continue
+            # 否则落入信息行解析
+            current = None
+        # --- 信息行 / 宫内行 ---
+        body_at = re.match(r"^身宫在\s*(" + _NAME_ALT + r")", line)
+        if body_at:
+            shen_palace_name = PALACE_ALIASES.get(body_at.group(1), body_at.group(1))
+            continue
+        kv = re.match(r"^([^:：]{1,8})[:：]\s*(.*)$", line)
+        key, value = (kv.group(1).strip(), kv.group(2).strip()) if kv else (None, line)
+
+        if key in ("性别",):
+            g = re.search(r"[男女]", value)
+            if g:
+                chart["gender"] = g.group(0)
+            continue
+        if key in ("五行局",):
+            b = re.search(r"[水木金土火][二三四五六]局", value)
+            if b:
+                chart["five_element_bureau"] = b.group(0)
+            continue
+        if key in ("命宫",) and current is None:
+            b = re.search(r"[" + BRANCHES + r"]", value)
+            if b:
+                chart["ming_gong"] = b.group(0)
+            continue
+        if key in ("身宫",) and current is None:
+            pm = re.search(_NAME_ALT, value)
+            b = re.search(r"[" + BRANCHES + r"]", value)
+            if pm:
+                shen_palace_name = PALACE_ALIASES.get(pm.group(0), pm.group(0))
+            elif b:
+                chart["shen_gong"] = b.group(0)
+            continue
+        if key and ("生年四化" in key or key == "四化"):
+            chart["birth_transforms"].update(
+                {k: v for k, v in _parse_transform_line(value).items() if v})
+            continue
+
+        if current is not None and key:
+            if key in ("主星",):
+                _add_stars(current, parse_star_list(value), "major_stars")
+                continue
+            if key in ("辅星", "副星", "杂曜"):
+                _add_stars(current, parse_star_list(value), "minor_stars")
+                continue
+            if key in ("星曜", "星"):
+                _add_stars(current, parse_star_list(value))
+                continue
+            if "自化" in key:
+                current["self_transform"].extend(_parse_self_transform(key + "：" + value))
+                continue
+            if key in ("大限",):
+                r = re.search(r"(\d{1,3})\s*[-~～至]\s*(\d{1,3})", value)
+                if r:
+                    current["decade_range"] = [int(r.group(1)), int(r.group(2))]
+                continue
+            if key in ("流年", "流年命宫"):
+                current["annual_years"].extend(
+                    int(y) for y in re.findall(r"(?:19|20)\d{2}", value))
+                continue
+            if key in ("宫干", "天干"):
+                s = re.search(r"[" + STEMS + r"]", value)
+                if s:
+                    current["stem"] = s.group(0)
+                continue
+            if key in ("地支",):
+                b = re.search(r"[" + BRANCHES + r"]", value)
+                if b:
+                    current["branch"] = b.group(0)
+                continue
+        # 宫内无键行: 形如「紫微(庙)、天府(得)」按星曜行容错
+        if current is not None and "、" in line and parse_star_list(line):
+            _add_stars(current, parse_star_list(line))
+            continue
+        unparsed.append(raw.strip())
+
+    _derive(chart, by_name, shen_palace_name)
+    _completeness(chart)
+    return chart
+
+
+def _derive(chart, by_name, shen_palace_name):
+    """同文本明示信息互相定位; 每项派生记 provenance。"""
+    prov = chart["extensions"]["provenance"]
+    bt = chart["birth_transforms"]
+    # 星曜标注 -> 生年四化 / 生年四化 -> 星曜标注
+    for palace in chart["palaces"]:
+        for star in palace["major_stars"] + palace["minor_stars"]:
+            if star["transform"]:
+                k = TRANSFORM_KEYS[star["transform"]]
+                if bt[k] is None:
+                    bt[k] = star["name"]
+                    prov.append(f"birth_transforms.{k} 由{palace['name']}星曜标注派生: {star['name']}")
+    for palace in chart["palaces"]:
+        for star in palace["major_stars"] + palace["minor_stars"]:
+            for tr, k in TRANSFORM_KEYS.items():
+                if bt[k] == star["name"] and star["transform"] is None:
+                    star["transform"] = tr
+                    prov.append(f"{palace['name']}{star['name']}四化标注由生年四化行派生: 化{tr}")
+    if chart["ming_gong"] is None and by_name["命宫"]["branch"]:
+        chart["ming_gong"] = by_name["命宫"]["branch"]
+        prov.append("ming_gong 由命宫宫块地支派生")
+    if chart["shen_gong"] is None and shen_palace_name:
+        branch = by_name[shen_palace_name]["branch"]
+        if branch:
+            chart["shen_gong"] = branch
+            prov.append(f"shen_gong 由身宫所在{shen_palace_name}地支派生")
+
+
+def _completeness(chart):
+    missing, degraded = [], []
+    for field, label in [("gender", "性别"), ("five_element_bureau", "五行局"),
+                         ("ming_gong", "命宫地支"), ("shen_gong", "身宫地支")]:
+        if chart[field] is None:
+            missing.append(field)
+            degraded.append(f"{label}缺失, 相关基础结论降级")
+    for k, label in [("lu", "化禄"), ("quan", "化权"), ("ke", "化科"), ("ji", "化忌")]:
+        if chart["birth_transforms"][k] is None:
+            missing.append(f"birth_transforms.{k}")
+            degraded.append(f"生年{label}缺失, {label}落宫不可计算")
+    for palace in chart["palaces"]:
+        name = palace["name"]
+        if not palace["present"]:
+            missing.append(f"palaces.{name}")
+            degraded.append(f"{name}整宫缺失, 该宫一切结构结论不可计算")
+            continue
+        if palace["branch"] is None:
+            missing.append(f"palaces.{name}.branch")
+            degraded.append(f"{name}地支缺失, 三方四正/对宫关系不完整")
+        if palace["stem"] is None:
+            missing.append(f"palaces.{name}.stem")
+            degraded.append(f"{name}宫干缺失, 该宫宫干四化与自化推算不可计算")
+        if palace["decade_range"] is None:
+            missing.append(f"palaces.{name}.decade_range")
+            degraded.append(f"{name}大限缺失, 大限定位可能不完整")
+    chart["completeness"] = {"missing": missing, "degraded_conclusions": degraded}
+
+
+def main(argv):
+    if len(argv) != 2:
+        print("用法: python3 parser.py <命盘文本文件>", file=sys.stderr)
+        return 2
+    with open(argv[1], encoding="utf-8") as fh:
+        chart = parse(fh.read())
+    print(json.dumps(chart, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
