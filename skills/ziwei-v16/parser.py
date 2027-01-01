@@ -351,7 +351,7 @@ def parse(text):
             shen_palace_name = PALACE_ALIASES.get(body_at.group(1), body_at.group(1))
             continue
         kv = re.match(r"^([^:：]{1,8})[:：]\s*(.*)$", line)
-        key, value = (re.sub(r"\s+", "", kv.group(1)), kv.group(2).strip()) if kv else (None, line)
+        key, value = (re.sub(r"[\s\[\]【】]", "", kv.group(1)), kv.group(2).strip()) if kv else (None, line)
         if key in _META_KEYS or line in _META_KEYS:
             continue
 
@@ -438,6 +438,18 @@ def parse(text):
                 if b:
                     current["branch"] = b.group(0)
                 continue
+        # 未知键值行(有键名+冒号但键未识别): 入 unsupported/unparsed 并降级,
+        # 绝不落入无键星曜容错, 防未知字段里的星曜/四化污染本宫与下游
+        if key:
+            unsupported.append(f"未知字段: {raw.strip()}")
+            unparsed.append(raw.strip())
+            continue
+        # 方括号未知标签行: [未知字段] 紫微[旺] (无冒号) 同样隔离;
+        # 合法无键星曜行以星曜标注开头, 标签含字段/未知字样才判定
+        if re.match(r"^[\[【][^\]】]*(?:字段|未知)[^\]】]*[\]】]", line):
+            unsupported.append(f"未知字段: {raw.strip()}")
+            unparsed.append(raw.strip())
+            continue
         # 宫内无键行: 形如「紫微(庙)、天府(得)」按星曜行容错
         if current is not None and ("、" in line or "[" in line) and parse_star_list(line):
             _add_stars(current, parse_star_list(line))
@@ -515,7 +527,8 @@ def _completeness(chart):
     comp = chart["completeness"]
     comp["missing"] = missing
     comp["degraded_conclusions"] = degraded + [
-        f"解析冲突需下游降级: {c}" for c in comp["conflicts"]]
+        f"解析冲突需下游降级: {c}" for c in comp["conflicts"]] + [
+        f"未支持内容已隔离不参与计算: {u}" for u in comp["unsupported"]]
     states = {}
     for field in ("gender", "five_element_bureau", "ming_gong", "shen_gong"):
         if chart[field] is not None:

@@ -20,9 +20,14 @@ BASE = """性别：男
 """
 
 def semantics(chart):
-    return {p["name"]: ([s["name"] for s in p["major_stars"]],
-                         [s["name"] for s in p["minor_stars"]],
-                         p["branch"], p["decade_range"]) for p in chart["palaces"]}
+    def stars(bucket):
+        return [(s["name"], s["brightness"], s["transform"]) for s in bucket]
+    return {p["name"]: (stars(p["major_stars"]), stars(p["minor_stars"]),
+                         stars(p["small_stars"]),
+                         [(x["star"], x["transform"], x["direction"])
+                          for x in p["self_transform"]],
+                         p["branch"], p["stem"], p["decade_range"],
+                         sorted(p["tags"])) for p in chart["palaces"]}
 
 class Invariants(unittest.TestCase):
     def test_01_self_transform_not_change_birth(self):
@@ -36,12 +41,21 @@ class Invariants(unittest.TestCase):
         self.assertEqual(semantics(parser.parse(BASE)), semantics(parser.parse(swapped)))
     def test_03_whitespace_punct(self):
         variant = BASE.replace("主星：[紫微(庙)] [天府(得)]","主星 : 紫微(庙)、天府(得)")
+        self.assertNotEqual(BASE, variant)
         self.assertEqual(semantics(parser.parse(BASE)), semantics(parser.parse(variant)))
     def test_04_unknown_field_no_pollution(self):
-        variant = BASE.replace("辅星：[左辅(庙)]","辅星：[左辅(庙)]\n神秘字段：某某某\n未知标注：[天喜]")
-        self.assertEqual(semantics(parser.parse(BASE)), semantics(parser.parse(variant)))
+        variant = BASE.replace("辅星：[左辅(庙)]",
+            "辅星：[左辅(庙)]\n未知字段 : 紫微[旺][化禄]、天喜[旺]\n[神秘字段]：[天府[庙]] [太阳[生年忌]]")
+        self.assertNotEqual(BASE, variant)
+        a, b = parser.parse(BASE), parser.parse(variant)
+        self.assertEqual(semantics(a), semantics(b))
+        self.assertEqual(a["birth_transforms"], b["birth_transforms"])
+        self.assertTrue(b["completeness"]["unsupported"])
+        self.assertTrue(any("未支持内容已隔离" in d
+                            for d in b["completeness"]["degraded_conclusions"]))
     def test_05_delete_palace_no_pollution(self):
         variant = BASE.replace("田 宅 宫 [己巳] [虚岁33-42]\n主星：[武曲(旺)[生年科]]\n","")
+        self.assertNotEqual(BASE, variant)
         a, b = semantics(parser.parse(BASE)), semantics(parser.parse(variant))
         for name in a:
             if name != "田宅宫": self.assertEqual(a[name], b[name], name)
@@ -66,6 +80,15 @@ class Invariants(unittest.TestCase):
     def test_10_downstream_stable(self):
         out1,_ = pipeline.run(BASE, age=45)
         variant = BASE.replace("主星：[紫微(庙)] [天府(得)]","主星 : 紫微(庙)、天府(得)")
+        out2,_ = pipeline.run(variant, age=45)
+        self.assertEqual(out1["topics"], out2["topics"])
+        self.assertEqual(out1["conflicts"], out2["conflicts"])
+
+    def test_11_unknown_field_downstream_scoring(self):
+        variant = BASE.replace("主星：[太阳(陷)[生年忌]]",
+            "主星：[太阳(陷)[生年忌]]\n未知字段 : 紫微[旺][化禄]、天府[庙]")
+        self.assertNotEqual(BASE, variant)
+        out1,_ = pipeline.run(BASE, age=45)
         out2,_ = pipeline.run(variant, age=45)
         self.assertEqual(out1["topics"], out2["topics"])
         self.assertEqual(out1["conflicts"], out2["conflicts"])

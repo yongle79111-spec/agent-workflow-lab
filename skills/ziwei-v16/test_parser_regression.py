@@ -119,3 +119,35 @@ class TestUnknownTitleNoPollution(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class UnknownFieldIsolation(unittest.TestCase):
+    VARIANTS = [
+        "未知字段 : 紫微[旺]",
+        "未知字段：紫微[旺][化禄]、天府[庙]",
+        "未知字段:紫微(旺),天府(庙)",
+        "[未知字段]：[紫微[旺]] [天府[庙]]",
+        "【未知字段】 : 紫微[旺] 天府[庙]",
+        "[未知字段] 紫微[旺]",
+        "神秘 字段 ： 紫微[旺][↓忌]",
+    ]
+    def test_unknown_key_variants_isolated(self):
+        for line in self.VARIANTS:
+            with self.subTest(line=line):
+                c = chart_parser.parse(f"官禄宫[壬戌]\n主星 : 无\n{line}")
+                p = [x for x in c["palaces"] if x["name"] == "官禄宫"][0]
+                self.assertEqual(p["major_stars"] + p["minor_stars"] + p["small_stars"], [])
+                self.assertEqual(p["self_transform"], [])
+                self.assertEqual(c["birth_transforms"],
+                                 {"lu": None, "quan": None, "ke": None, "ji": None})
+                self.assertTrue(c["completeness"]["unsupported"])
+                self.assertTrue(c["extensions"]["unparsed_lines"])
+    def test_keyless_star_line_still_compatible(self):
+        c = chart_parser.parse("官禄宫[壬戌]\n紫微(庙)、天府(得)")
+        p = [x for x in c["palaces"] if x["name"] == "官禄宫"][0]
+        self.assertEqual([s["name"] for s in p["major_stars"]], ["紫微", "天府"])
+        c = chart_parser.parse("官禄宫[壬戌]\n[主星]：紫微(庙)")
+        p = [x for x in c["palaces"] if x["name"] == "官禄宫"][0]
+        self.assertEqual([s["name"] for s in p["major_stars"]], ["紫微"])
+
+if __name__ == "__main__":
+    unittest.main()
