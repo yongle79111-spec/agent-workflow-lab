@@ -1,0 +1,292 @@
+{
+ "_note": "人工构造脱敏样例; expected 为人工独立核对的正确答案, 非解析器生成",
+ "cases": [
+  {
+   "id": "A-native-tree",
+   "input": "文墨天机紫微斗数命盘\n├ 基本信息\n│ ├ 性别：女\n│ ├ 五行局数：水二局\n│ ├ 命宫：子\n│ └ 身宫：申\n├ 生年四化：[天梁化禄] [紫微化权] [左辅化科] [武曲化忌]\n├ 命 宫 [来因] [甲子] [虚岁2-11]\n│ ├ 主星：[天梁(庙)[生年禄]]\n│ └ 辅星：[左辅(旺)[生年科]]\n└ 迁 移 宫 [身宫] [庚申] [虚岁62-71]\n  └ 主星：[紫微(旺)[生年权]] [武曲(利)[生年忌]]",
+   "expected": {
+    "gender": "女",
+    "five_element_bureau": "水二局",
+    "ming_gong": "子",
+    "shen_gong": "申",
+    "birth_transforms": {
+     "lu": "天梁",
+     "quan": "紫微",
+     "ke": "左辅",
+     "ji": "武曲"
+    },
+    "palaces": {
+     "命宫": {
+      "branch": "子",
+      "stem": "甲",
+      "decade_range": [
+       2,
+       11
+      ],
+      "major": [
+       "天梁"
+      ],
+      "minor": [
+       "左辅"
+      ],
+      "tags": [
+       "来因"
+      ]
+     },
+     "迁移宫": {
+      "branch": "申",
+      "major": [
+       "紫微",
+       "武曲"
+      ],
+      "tags": [
+       "身宫"
+      ]
+     }
+    },
+    "missing_contains": [
+     "palaces.兄弟宫"
+    ]
+   }
+  },
+  {
+   "id": "B-synthetic",
+   "input": "性别：男\n五行局：火六局\n【命宫】丙寅\n主星：紫微(庙)、天府(得)\n大限：3-12岁",
+   "expected": {
+    "five_element_bureau": "火六局",
+    "palaces": {
+     "命宫": {
+      "branch": "寅",
+      "major": [
+       "紫微",
+       "天府"
+      ],
+      "decade_range": [
+       3,
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "C-arrow-mixed",
+   "input": "生年四化：太阳化忌\n命宫 [丙寅]\n主星：太阳[旺][生年忌][↓禄]\n官禄宫 [庚午]\n主星：武曲[利][↓忌][↑禄]",
+   "expected": {
+    "birth_transforms": {
+     "ji": "太阳",
+     "lu": null
+    },
+    "palaces": {
+     "命宫": {
+      "major_transforms": {
+       "太阳": "忌"
+      },
+      "self_transform": [
+       [
+        "太阳",
+        "禄",
+        "离心"
+       ]
+      ]
+     },
+     "官禄宫": {
+      "major_transforms": {
+       "武曲": null
+      },
+      "self_transform": [
+       [
+        "武曲",
+        "忌",
+        "离心"
+       ],
+       [
+        "武曲",
+        "禄",
+        "向心"
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D-multi-attr",
+   "input": "命宫 [甲子]\n主星：廉贞[庙][生年禄][↓忌]",
+   "expected": {
+    "birth_transforms": {
+     "lu": "廉贞"
+    },
+    "palaces": {
+     "命宫": {
+      "major_transforms": {
+       "廉贞": "禄"
+      },
+      "self_transform": [
+       [
+        "廉贞",
+        "忌",
+        "离心"
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "E-empty-palace",
+   "input": "命宫 [丙寅]\n主星：无\n辅星：文昌(利)\n小星：天喜[旺]",
+   "expected": {
+    "palaces": {
+     "命宫": {
+      "major": [],
+      "minor": [
+       "文昌"
+      ],
+      "small": [
+       "天喜"
+      ]
+     }
+    },
+    "field_states": {
+     "palaces.命宫": "empty"
+    }
+   }
+  },
+  {
+   "id": "F-tags-spaces",
+   "input": "财 帛 宫 [身宫] [来因] [甲戌] [虚岁83-92]\n主星：[廉贞(庙)]",
+   "expected": {
+    "shen_gong": "戌",
+    "palaces": {
+     "财帛宫": {
+      "branch": "戌",
+      "decade_range": [
+       83,
+       92
+      ],
+      "tags": [
+       "身宫",
+       "来因"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "G-missing-palaces",
+   "input": "命宫 [丙寅]\n主星：紫微(庙)",
+   "expected": {
+    "missing_contains": [
+     "palaces.父母宫",
+     "palaces.夫妻宫"
+    ],
+    "palaces": {
+     "命宫": {
+      "major": [
+       "紫微"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "H-unknown",
+   "input": "命宫 [丙寅]\n主星：紫微(庙)\n【未知宫】丁丑\n主星：太阴(旺)\n兄弟宫 [丁丑]\n主星：天机(得)",
+   "expected": {
+    "palaces": {
+     "命宫": {
+      "major": [
+       "紫微"
+      ]
+     },
+     "兄弟宫": {
+      "major": [
+       "天机"
+      ]
+     }
+    },
+    "unsupported_nonempty": true
+   }
+  },
+  {
+   "id": "I-punct",
+   "input": "命宫[丙寅]\n主星:紫微(庙);天府(得)\n辅星：左辅(庙)，文昌(利)",
+   "expected": {
+    "palaces": {
+     "命宫": {
+      "major": [
+       "紫微",
+       "天府"
+      ],
+      "minor": [
+       "左辅",
+       "文昌"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "J-conflict",
+   "input": "生年四化：廉贞化禄\n命宫 [甲子]\n主星：武曲[旺][生年禄]",
+   "expected": {
+    "birth_transforms": {
+     "lu": "廉贞"
+    },
+    "conflicts_nonempty": true
+   }
+  },
+  {
+   "id": "K-time-mixed",
+   "input": "命宫 [丙寅] [虚岁3-12]\n主星：紫微(庙)\n小限虚岁：3、15、27\n流年虚岁：43、55\n流年：2026、2038\n大限四化：紫微化权\n流年四化：天府化科",
+   "expected": {
+    "birth_transforms": {
+     "quan": null,
+     "ke": null
+    },
+    "palaces": {
+     "命宫": {
+      "decade_range": [
+       3,
+       12
+      ],
+      "minor_limit_ages": [
+       3,
+       15,
+       27
+      ],
+      "annual_ages": [
+       43,
+       55
+      ],
+      "annual_years": [
+       2026,
+       2038
+      ],
+      "decade_transforms": {
+       "quan": "紫微"
+      },
+      "annual_transforms": {
+       "ke": "天府"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "L-no-decade-detail",
+   "input": "性别：男\n命宫 [丙寅]\n主星：紫微(庙)",
+   "expected": {
+    "missing_contains": [
+     "palaces.命宫.decade_range",
+     "birth_transforms.lu"
+    ],
+    "field_states": {
+     "palaces.命宫": "recognized",
+     "birth_transforms.lu": "missing"
+    }
+   }
+  }
+ ]
+}

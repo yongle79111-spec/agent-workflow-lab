@@ -43,10 +43,17 @@ _UNKNOWN_TITLE_RE = re.compile(
 _HEADER_TAGS = ("来因", "身宫")
 
 
+FIELD_NAMES = {"主星", "辅星", "副星", "小星", "杂曜", "神煞", "星曜", "星",
+               "大限", "流年", "小限", "自化", "四化", "生年四化"}
+
+
 def _empty_palace(name):
     return {"name": name, "branch": None, "stem": None, "present": False,
-            "major_stars": [], "minor_stars": [], "self_transform": [],
-            "decade_range": None, "annual_years": [], "tags": []}
+            "major_stars": [], "minor_stars": [], "small_stars": [],
+            "self_transform": [], "decade_range": None, "annual_years": [],
+            "annual_ages": [], "minor_limit_ages": [],
+            "decade_transforms": {}, "annual_transforms": {},
+            "tags": [], "source_lines": []}
 
 
 def parse_star_token(token):
@@ -71,23 +78,66 @@ def parse_star_token(token):
         return None
     brightness = None
     transform = None
+    transform_src = None  # explicit=生年明示 / legacy=[禄]化禄简写
     self_transform = []
     unparsed = []
-    # 括号内标注: (庙) [禄] （旺） 【科】 [自化禄] [离心自化忌]
+    conflicts = []
+
+    def set_transform(ch, src):
+        nonlocal transform, transform_src
+        if transform is None:
+            transform, transform_src = ch, src
+        elif transform != ch:
+            # 明确来源优先; 同级冲突不可裁决 -> 记录并降级(清空), 不先到先得
+            if src == "explicit" and transform_src != "explicit":
+                conflicts.append(f"生年四化简写化{transform}与明示化{ch}冲突, 取明示")
+                transform, transform_src = ch, src
+            elif transform_src == "explicit" and src != "explicit":
+                conflicts.append(f"生年四化明示化{transform}与简写化{ch}冲突, 取明示")
+            else:
+                conflicts.append(f"生年四化冲突: 化{transform} vs 化{ch}, 降级不裁决")
+                transform, transform_src = None, "conflict"
+
+    def set_brightness(ch):
+        nonlocal brightness
+        if brightness is None:
+            brightness = ch
+        elif brightness != ch:
+            conflicts.append(f"亮度冲突: {brightness} vs {ch}, 降级不裁决")
+            brightness = None
+
+    # 括号内标注严格分类: 亮度/生年四化/箭头自化/文字自化互不串扰
     for inner in re.findall(r"[\[【(（]([^\]】)）]*)[\]】)）]", token):
-        if "自化" in inner:
-            m = re.search(r"(离心|向心)?自化([" + TRANSFORMS + r"])", inner)
+        inner_c = inner.strip()
+        m = re.fullmatch(r"([↓↑])([" + TRANSFORMS + r"])", inner_c)
+        if m:  # 箭头自化: ↓离心 ↑向心, 绝不产生生年四化
+            self_transform.append({"transform": m.group(2),
+                                   "direction": "离心" if m.group(1) == "↓" else "向心"})
+            continue
+        m = re.fullmatch(r"生年([" + TRANSFORMS + r"])", inner_c)
+        if m:
+            set_transform(m.group(1), "explicit"); continue
+        if "自化" in inner_c:
+            m = re.search(r"(离心|向心)?自化([" + TRANSFORMS + r"])", inner_c)
             if m:
                 self_transform.append({"transform": m.group(2),
                                        "direction": m.group(1)})
             else:
-                unparsed.append(inner)  # 不支持的自化标注保留降级, 不猜
+                unparsed.append(inner_c)
             continue
-        for ch in inner:
-            if ch in BRIGHTNESS and brightness is None:
-                brightness = ch
-            elif ch in TRANSFORMS and transform is None:
-                transform = ch
+        m = re.fullmatch(r"化([" + TRANSFORMS + r"])", inner_c)
+        if m:
+            set_transform(m.group(1), "legacy"); continue
+        if re.fullmatch(r"[" + TRANSFORMS + r"]", inner_c):
+            set_transform(inner_c, "legacy"); continue
+        if re.fullmatch(r"[" + BRIGHTNESS + r"]", inner_c):
+            set_brightness(inner_c); continue
+        # 复合标注如 (庙旺) 不猜: 逐字仅取唯一亮度, 其余保留未识别
+        bs = [c for c in inner_c if c in BRIGHTNESS]
+        if len(bs) == 1 and len(inner_c) <= 2:
+            set_brightness(bs[0])
+        elif inner_c:
+            unparsed.append(inner_c)
     name = re.sub(r"[\[【(（][^\]】)）]*[\]】)）]", "", token)
     # 自化后缀须先于化X后缀匹配, 否则 武曲自化禄 会误判生年化禄
     m = re.search(r"(离心|向心)?自化([" + TRANSFORMS + r"])$", name)
@@ -98,16 +148,19 @@ def parse_star_token(token):
         # 化X 后缀 (注意 禄存 的禄在名首, 不匹配 化禄 模式, 安全)
         m = re.search(r"化([" + TRANSFORMS + r"])$", name)
         if m:
-            transform = transform or m.group(1)
+            set_transform(m.group(1), "legacy")
             name = name[:m.start()]
     # 亮度后缀单字, 如 左辅庙; 星名至少保留 2 字
     if len(name) >= 3 and name[-1] in BRIGHTNESS and brightness is None:
         brightness = name[-1]
         name = name[:-1]
     name = name.strip()
-    if not name or not re.fullmatch(r"[\u4e00-\u9fff]{1,4}", name):
+    if (not name or name in FIELD_NAMES
+            or not re.fullmatch(r"[\u4e00-\u9fff]{1,4}", name)):
         return None
     star = {"name": name, "brightness": brightness, "transform": transform}
+    if conflicts:
+        star["conflicts"] = conflicts
     if self_transform:
         star["self_transform"] = self_transform
     if unparsed:
@@ -145,8 +198,9 @@ def _split_star_tokens(text):
 
 
 def parse_star_list(text):
-    if text.strip() in ("无", "空宫", "无主星", "-"):
+    if text.strip() in ("无", "空宫", "无主星", "-", "无星"):
         return []
+    text = re.sub(r"^\s*(主星|辅星|副星|小星|杂曜|神煞|星曜)\s*[:：]\s*", "", text)
     stars = []
     for tok in _split_star_tokens(text):
         star = parse_star_token(tok)
@@ -192,7 +246,9 @@ def parse(text):
         "shen_gong": None,
         "palaces": [_empty_palace(n) for n in PALACE_ORDER],
         "birth_transforms": {"lu": None, "quan": None, "ke": None, "ji": None},
-        "completeness": {"missing": [], "degraded_conclusions": []},
+        "completeness": {"missing": [], "degraded_conclusions": [],
+                         "field_states": {}, "conflicts": [],
+                         "parse_failed": [], "unsupported": []},
         "extensions": {"provenance": [], "unparsed_lines": []},
     }
     by_name = {p["name"]: p for p in chart["palaces"]}
@@ -200,6 +256,8 @@ def parse(text):
     unparsed = chart["extensions"]["unparsed_lines"]
     shen_palace_name = None
     current = None
+    parse_failed = chart["completeness"]["parse_failed"]
+    unsupported = chart["completeness"]["unsupported"]
 
     lines = [ln.rstrip() for ln in text.splitlines()]
     for idx, raw in enumerate(lines):
@@ -256,6 +314,7 @@ def parse(text):
                     prov.append(f"宫名别名归一: {raw_name}->{name}")
                 current = by_name[name]
                 current["present"] = True
+                current["source_lines"].append(idx + 1)
                 if stem:
                     current["stem"] = stem
                 if branch:
@@ -284,6 +343,7 @@ def parse(text):
                         and not line.startswith("身宫在")):
                     current = None
                     unparsed.append(raw.strip())
+                    unsupported.append(f"未知宫位标题: {raw.strip()}")
                     continue
         # --- 信息行 / 宫内行 ---
         body_at = re.match(r"^身宫在\s*(" + _NAME_ALT + r")", line)
@@ -304,6 +364,8 @@ def parse(text):
             b = re.search(r"[水木金土火][二三四五六]局", value)
             if b:
                 chart["five_element_bureau"] = b.group(0)
+            elif value:
+                parse_failed.append(f"五行局原文存在但解析失败: {value}")
             continue
         if key in ("命宫",) and current is None:
             b = re.search(r"[" + BRANCHES + r"]", value)
@@ -318,6 +380,12 @@ def parse(text):
             elif b:
                 chart["shen_gong"] = b.group(0)
             continue
+        if key and current is not None and "大限四化" in key:
+            current["decade_transforms"].update(_parse_transform_line(value))
+            continue
+        if key and current is not None and "流年四化" in key:
+            current["annual_transforms"].update(_parse_transform_line(value))
+            continue
         if key and ("生年四化" in key or key == "四化"):
             chart["birth_transforms"].update(
                 {k: v for k, v in _parse_transform_line(value).items() if v})
@@ -327,8 +395,11 @@ def parse(text):
             if key in ("主星",):
                 _add_stars(current, parse_star_list(value), "major_stars")
                 continue
-            if key in ("辅星", "副星", "杂曜"):
+            if key in ("辅星", "副星"):
                 _add_stars(current, parse_star_list(value), "minor_stars")
+                continue
+            if key in ("小星", "杂曜", "神煞"):
+                _add_stars(current, parse_star_list(value), "small_stars")
                 continue
             if key in ("星曜", "星"):
                 _add_stars(current, parse_star_list(value))
@@ -341,9 +412,21 @@ def parse(text):
                 if r:
                     current["decade_range"] = [int(r.group(1)), int(r.group(2))]
                 continue
+            if key in ("小限", "小限虚岁"):
+                current["minor_limit_ages"].extend(
+                    int(a) for a in re.findall(r"\d{1,3}", value))
+                continue
+            if key in ("流年虚岁",):
+                current["annual_ages"].extend(
+                    int(a) for a in re.findall(r"\d{1,3}", value))
+                continue
             if key in ("流年", "流年命宫"):
-                current["annual_years"].extend(
-                    int(y) for y in re.findall(r"(?:19|20)\d{2}", value))
+                years = [int(y) for y in re.findall(r"(?:19|20)\d{2}", value)]
+                if years:
+                    current["annual_years"].extend(years)
+                elif "虚岁" in value:  # 流年虚岁序列与公历年份隔离
+                    current["annual_ages"].extend(
+                        int(a) for a in re.findall(r"\d{1,3}", value))
                 continue
             if key in ("宫干", "天干"):
                 s = re.search(r"[" + STEMS + r"]", value)
@@ -371,15 +454,24 @@ def _derive(chart, by_name, shen_palace_name):
     prov = chart["extensions"]["provenance"]
     bt = chart["birth_transforms"]
     # 星曜标注 -> 生年四化 / 生年四化 -> 星曜标注
+    conflicts = chart["completeness"]["conflicts"]
     for palace in chart["palaces"]:
-        for star in palace["major_stars"] + palace["minor_stars"]:
+        for star in (palace["major_stars"] + palace["minor_stars"]
+                     + palace.get("small_stars", [])):
+            for c in star.get("conflicts", []):
+                conflicts.append(f"{palace['name']}{star['name']}: {c}")
             if star["transform"]:
                 k = TRANSFORM_KEYS[star["transform"]]
                 if bt[k] is None:
                     bt[k] = star["name"]
                     prov.append(f"birth_transforms.{k} 由{palace['name']}星曜标注派生: {star['name']}")
+                elif bt[k] != star["name"]:
+                    conflicts.append(
+                        f"生年化{star['transform']}冲突: 四化行={bt[k]} vs "
+                        f"{palace['name']}标注={star['name']}, 保留四化行明示并标记冲突")
     for palace in chart["palaces"]:
-        for star in palace["major_stars"] + palace["minor_stars"]:
+        for star in (palace["major_stars"] + palace["minor_stars"]
+                     + palace.get("small_stars", [])):
             for tr, k in TRANSFORM_KEYS.items():
                 if bt[k] == star["name"] and star["transform"] is None:
                     star["transform"] = tr
@@ -420,7 +512,35 @@ def _completeness(chart):
         if palace["decade_range"] is None:
             missing.append(f"palaces.{name}.decade_range")
             degraded.append(f"{name}大限缺失, 大限定位可能不完整")
-    chart["completeness"] = {"missing": missing, "degraded_conclusions": degraded}
+    comp = chart["completeness"]
+    comp["missing"] = missing
+    comp["degraded_conclusions"] = degraded + [
+        f"解析冲突需下游降级: {c}" for c in comp["conflicts"]]
+    states = {}
+    for field in ("gender", "five_element_bureau", "ming_gong", "shen_gong"):
+        if chart[field] is not None:
+            states[field] = "recognized"
+        elif any(field in pf or (field == "five_element_bureau" and "五行局" in pf)
+                 for pf in comp["parse_failed"]):
+            states[field] = "parse_failed"
+        else:
+            states[field] = "missing"
+    for k in ("lu", "quan", "ke", "ji"):
+        states[f"birth_transforms.{k}"] = (
+            "recognized" if chart["birth_transforms"][k] else "missing")
+    for palace in chart["palaces"]:
+        name = palace["name"]
+        if not palace["present"]:
+            states[f"palaces.{name}"] = "missing"
+        elif not palace["major_stars"]:
+            states[f"palaces.{name}"] = "empty"  # 明确为空宫(无主星)
+        else:
+            states[f"palaces.{name}"] = "recognized"
+    if comp["conflicts"]:
+        states["_conflicts"] = "conflict"
+    if comp["unsupported"]:
+        states["_unsupported"] = "unsupported"
+    comp["field_states"] = states
 
 
 def main(argv):
