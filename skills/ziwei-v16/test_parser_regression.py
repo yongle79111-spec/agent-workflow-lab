@@ -87,6 +87,14 @@ class TestUnknownTitleNoPollution(unittest.TestCase):
         self.assertTrue(any("未 知 宫" in ln
                             for ln in chart["extensions"]["unparsed_lines"]))
 
+    def test_bracketed_unknown_title_terminates_previous(self):
+        # Windows Codex终验复现: 【未知宫】丁丑 裸干支式未知标题
+        chart = chart_parser.parse(
+            "【命宫】丙寅\n主星：紫微(庙)\n"
+            "【未知宫】丁丑\n主星：太阴(旺)\n")
+        self.assertEqual(
+            [s["name"] for s in by_name(chart)["命宫"]["major_stars"]], ["紫微"])
+
     def test_known_palace_unknown_tag_terminates_previous(self):
         chart = chart_parser.parse(
             "【命宫】丙寅\n主星：紫微(庙)\n"

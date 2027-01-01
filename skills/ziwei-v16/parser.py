@@ -39,7 +39,7 @@ _STAR_TOKEN_SPLIT = re.compile(r"[、，,；;·\s]+")
 # 无法识别的宫位标题(未知宫名): 须终止上一宫归属, 防跨宫污染
 _UNKNOWN_TITLE_RE = re.compile(
     r"^[\[【]?\s*([\u4e00-\u9fff](?:\s*[\u4e00-\u9fff]){0,3}?\s*宫)"
-    r"\s*[\]】]?\s*(?:[\[【(（].*|[:：].*|)$")
+    r"\s*[\]】]?\s*(?:[\[【(（].*|[:：].*|[" + STEMS + r"]?[" + BRANCHES + r"].*|)$")
 _HEADER_TAGS = ("来因", "身宫")
 
 
